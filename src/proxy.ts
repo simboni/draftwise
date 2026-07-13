@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { supabaseConfigured } from "@/lib/config";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -8,6 +9,13 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 const PROTECTED = ["/dashboard", "/studio", "/check", "/wallet", "/documents", "/onboarding"];
 
 export async function proxy(request: NextRequest) {
+  // Without Supabase env, pass everything through so the site still renders
+  // (the authed pages show their own "not configured" notice). Constructing a
+  // Supabase client here without a URL would otherwise throw on every request.
+  if (!supabaseConfigured()) {
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
