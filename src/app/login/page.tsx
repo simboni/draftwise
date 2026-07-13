@@ -4,10 +4,12 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { supabaseConfigured } from "@/lib/config";
 
 function LoginForm() {
   const params = useSearchParams();
   const next = params.get("next") ?? "/dashboard";
+  const configured = supabaseConfigured();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,22 @@ function LoginForm() {
         We&apos;ll email you a secure sign-in link — no password to remember.
       </p>
 
-      {sent ? (
+      {!configured ? (
+        <div
+          style={{
+            marginTop: 24,
+            padding: 16,
+            borderRadius: 10,
+            background: "rgba(245,158,11,0.12)",
+            lineHeight: 1.5,
+            fontSize: 14,
+          }}
+        >
+          <strong>Backend not configured yet.</strong> This preview is running
+          without Supabase, so sign-in is disabled. Add the Supabase environment
+          variables and run <code>supabase/schema.sql</code> to enable accounts.
+        </div>
+      ) : sent ? (
         <p
           style={{
             marginTop: 24,
