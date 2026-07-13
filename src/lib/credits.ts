@@ -11,8 +11,11 @@ export function checkCost(wordCount: number): number {
   return Math.max(20, units * 6); // credits; floor keeps tiny docs profitable
 }
 
+// The kinds of writing-coach interaction the studio offers.
+export type AssistKind = "outline" | "feedback" | "citation" | "research";
+
 // Writing-coach interactions — cheap on Haiku; flat per action, tiered by depth.
-export const ASSIST_COST: Record<"outline" | "feedback" | "citation" | "research", number> = {
+export const ASSIST_COST: Record<AssistKind, number> = {
   outline: 8,
   feedback: 10,
   citation: 4,

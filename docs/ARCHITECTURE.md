@@ -4,27 +4,35 @@
 
 ```
 src/
+  proxy.ts                  session refresh + auth gate (Next 16 "proxy")
   app/
-    (marketing)/            landing, pricing, about
-    login/                  auth (Supabase)
-    onboarding/             honor-code gate + profile
-    dashboard/              wallet, recent docs, quick actions
-    studio/                 Writing Studio (outline · feedback · citations)
-      actions.ts            Claude calls (server actions), metered
-    check/                  Originality & AI self-check
-      actions.ts            Copyleaks submit + poll, report generation
-    documents/              library (upload, history)
-    wallet/                 top-up (M-Pesa), transactions
+    page.tsx                marketing landing
+    login/                  auth (Supabase magic link)
+    auth/callback/          exchange code -> session cookie
+    onboarding/             honor-code gate + profile (+ welcome bonus)
+    (app)/                  authed area (wrapped in AppShell)
+      layout.tsx            AppShell: nav, wallet badge, onboarding gate
+      dashboard/            wallet, recent docs/checks/coaching
+      studio/               Writing Studio (outline · feedback · citations · research)
+        actions.ts          Claude calls (server actions), metered + refunded
+      check/                Originality & AI self-check
+        actions.ts          upload + Copyleaks submit, metered + refunded
+      documents/            library (list, delete)
+      wallet/               top-up (M-Pesa), transactions
+        actions.ts          STK push
     api/
-      kopokopo/callback/    M-Pesa STK/webhook -> credit wallet
+      kopokopo/callback/    M-Pesa result -> credit wallet (idempotent)
+      copyleaks/webhook/[status]/[scanId]/  scan complete -> scores
   lib/
     supabase/               server + client + service-role
+    auth.ts                 requireUser / requireOnboardedUser
     claude.ts               Anthropic wrapper (model routing, token accounting)
-    copyleaks.ts            auth + submit + status + export
-    credits.ts              price table + spend/guard helpers
-    kopokopo.ts             STK push + callback verify
-  components/               AppShell, WalletBadge, Uploader, ReportView, etc.
-supabase/schema.sql
+    copyleaks.ts            login + submit + export scores
+    credits.ts              price table + KES conversion
+    wallet.ts               spend/guard/credit/refund (service-role, ledgered)
+    kopokopo.ts             STK push + callback parse
+  components/               AppShell, SignOutButton
+supabase/schema.sql         tables + RLS + apply_credit_delta() RPC
 ```
 
 ## Core data flow
