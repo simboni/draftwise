@@ -1,4 +1,4 @@
--- Andika — initial schema. Run in Supabase SQL Editor.
+-- Draftwise — initial schema. Run in Supabase SQL Editor.
 create extension if not exists "pgcrypto";
 
 -- Profile + honor-code acceptance (integrity gate).
@@ -87,6 +87,38 @@ alter table public.assist_sessions enable row level security;
 create policy "assist_own" on public.assist_sessions
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create index if not exists assist_user_idx on public.assist_sessions (user_id, created_at desc);
+
+-- Atomic wallet mutation. Applies a signed credit delta to the cached balance,
+-- creating the wallet row on first use, and refuses to go negative. Called only
+-- by server code via the service-role key (see lib/wallet.ts). Raising
+-- 'insufficient_credits' lets the app translate it into a friendly error.
+create or replace function public.apply_credit_delta(p_user_id uuid, p_delta integer)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_balance integer;
+begin
+  insert into public.wallets (user_id, balance_credits)
+    values (p_user_id, 0)
+    on conflict (user_id) do nothing;
+
+  update public.wallets
+    set balance_credits = balance_credits + p_delta,
+        updated_at = now()
+    where user_id = p_user_id
+    returning balance_credits into new_balance;
+
+  if new_balance < 0 then
+    raise exception 'insufficient_credits';
+  end if;
+
+  return new_balance;
+end;
+$$;
+revoke all on function public.apply_credit_delta(uuid, integer) from public, anon, authenticated;
 
 -- Private bucket for uploaded documents (owner-only; no public read).
 insert into storage.buckets (id, name, public) values ('documents','documents', false)
