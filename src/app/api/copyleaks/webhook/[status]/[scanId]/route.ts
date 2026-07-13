@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exportScores } from "@/lib/copyleaks";
 import { createServiceClient } from "@/lib/supabase/service";
+import { generateAndStoreReport } from "@/lib/report";
 
 // Copyleaks completion webhook. The URL carries the scan status and our scanId
 // (which is the `checks` row id). On completion we export the aggregate scores
@@ -16,12 +17,44 @@ export async function POST(
   if (status === "completed") {
     try {
       const scores = await exportScores(scanId);
+
+      // Fetch the check + its document so we can build a titled report PDF.
+      const { data: check } = await svc
+        .from("checks")
+        .select("id, user_id, created_at, documents(title, word_count)")
+        .eq("id", scanId)
+        .single();
+
+      let reportPath: string | null = null;
+      if (check) {
+        const docRel = check.documents as
+          | { title?: string; word_count?: number }
+          | { title?: string; word_count?: number }[]
+          | null;
+        const docInfo = Array.isArray(docRel) ? docRel[0] : docRel;
+        try {
+          reportPath = await generateAndStoreReport({
+            checkId: scanId,
+            userId: check.user_id,
+            title: docInfo?.title ?? "Document",
+            aiScore: scores.aiScore,
+            plagiarismScore: scores.plagiarismScore,
+            wordCount: docInfo?.word_count ?? null,
+            createdAt: check.created_at,
+          });
+        } catch (reportErr) {
+          // A missing report shouldn't hide the scores — log and continue.
+          console.error("Report generation failed", reportErr);
+        }
+      }
+
       await svc
         .from("checks")
         .update({
           status: "done",
           ai_score: scores.aiScore,
           plagiarism_score: scores.plagiarismScore,
+          report_url: reportPath,
         })
         .eq("id", scanId);
     } catch (e) {

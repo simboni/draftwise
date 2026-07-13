@@ -21,6 +21,20 @@ export default async function CheckPage() {
 
   void user;
 
+  // `report_url` holds a private storage path — mint short-lived signed URLs so
+  // the owner can download their report without exposing the bucket.
+  const reportLinks = new Map<string, string>();
+  await Promise.all(
+    (checks ?? [])
+      .filter((c) => c.report_url)
+      .map(async (c) => {
+        const { data } = await supabase.storage
+          .from("documents")
+          .createSignedUrl(c.report_url as string, 60 * 10);
+        if (data?.signedUrl) reportLinks.set(c.id, data.signedUrl);
+      }),
+  );
+
   return (
     <div style={{ maxWidth: 720 }}>
       <h1 style={{ fontSize: 26, marginBottom: 4 }}>Originality &amp; AI self-check</h1>
@@ -70,9 +84,11 @@ export default async function CheckPage() {
                         value={c.plagiarism_score}
                         color={scoreColor(c.plagiarism_score)}
                       />
-                      {c.report_url && (
+                      {reportLinks.has(c.id) && (
                         <a
-                          href={c.report_url}
+                          href={reportLinks.get(c.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           style={{ color: "var(--brand)", fontWeight: 600 }}
                         >
                           Report
